@@ -20,7 +20,8 @@ export default {
       try {
         const decoded = match[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
         const options = JSON.parse(decoded);
-        const metadata = JSON.parse(options.flashvars.metadata);
+        const rawMeta = options.flashvars.metadata;
+        const metadata = typeof rawMeta === "string" ? JSON.parse(rawMeta) : rawMeta;
         
         if (metadata.videos && metadata.videos.length > 0) {
           const best = metadata.videos[metadata.videos.length - 1];
