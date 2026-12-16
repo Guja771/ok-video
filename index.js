@@ -1,25 +1,38 @@
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const id = url.searchParams.get("id");
+    let id = url.searchParams.get("id");
     if (!id) return new Response("Missing id", { status: 400 });
+    
+    const numId = id.replace(/\D/g, "");
+    const embedUrl = "https://ok.ru" + "/videoembed/" + numId;
 
-    const res = await fetch("https://ok.ru" + id, {
+    const res = await fetch(embedUrl, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"
       }
     });
     const html = await res.text();
-    const match = html.match(/data-video="([^"]+)"/) || html.match(/https?:\/\/[^"\\]+\.mp4[^"\\]*/);
+    const match = html.match(/data-options="([^"]+)"/);
     
     if (match) {
-      let videoUrl = match[0].replace(/&amp;/g, "&").replace(/\\u0026/g, "&");
-      if (videoUrl.startsWith("data-video=")) {
-        const json = JSON.parse(match[1].replace(/&quot;/g, '"'));
-        videoUrl = json.videoSrc;
+      try {
+        const decoded = match[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+        const options = JSON.parse(decoded);
+        const metadata = JSON.parse(options.flashvars.metadata);
+        
+        if (metadata.videos && metadata.videos.length > 0) {
+          const best = metadata.videos[metadata.videos.length - 1];
+          return Response.redirect(best.url, 302);
+        }
+        if (metadata.hlsManifestUrl) {
+          return Response.redirect(metadata.hlsManifestUrl, 302);
+        }
+      } catch (e) {
+        return new Response("Parse error: " + e.message, { status: 500 });
       }
-      return Response.redirect(videoUrl, 302);
     }
-    return new Response("Video not found", { status: 404 });
+    return new Response("Video not found in embed", { status: 404 });
   }
 };
