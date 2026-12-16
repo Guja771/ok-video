@@ -24,16 +24,28 @@ export default {
         const metadata = typeof rawMeta === "string" ? JSON.parse(rawMeta) : rawMeta;
         
         if (metadata.videos && metadata.videos.length > 0) {
-          const best = metadata.videos[metadata.videos.length - 1];
-          return Response.redirect(best.url, 302);
-        }
-        if (metadata.hlsManifestUrl) {
-          return Response.redirect(metadata.hlsManifestUrl, 302);
+          const best = metadata.videos[0];
+          const videoRes = await fetch(best.url, {
+            headers: {
+              "Range": request.headers.get("Range") || "bytes=0-",
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            }
+          });
+          return new Response(videoRes.body, {
+            status: videoRes.status,
+            headers: {
+              "Content-Type": "video/mp4",
+              "Accept-Ranges": "bytes",
+              "Content-Range": videoRes.headers.get("Content-Range") || "",
+              "Content-Length": videoRes.headers.get("Content-Length") || "",
+              "Access-Control-Allow-Origin": "*"
+            }
+          });
         }
       } catch (e) {
         return new Response("Parse error: " + e.message, { status: 500 });
       }
     }
-    return new Response("Video not found in embed", { status: 404 });
+    return new Response("Video not found", { status: 404 });
   }
 };
